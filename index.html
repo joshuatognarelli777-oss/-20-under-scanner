@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Under20">
+  <title>Under $20 Scanner</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: rgba(30, 41, 59, 0.85);
+      --accent: #3b82f6;
+      --up: #22c55e;
+      --down: #ef4444;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg) url('bull-bear-bg.jpg') center/cover fixed;
+      color: var(--text);
+      min-height: 100vh;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(11,18,32,0.45) 0%, rgba(11,18,32,0.65) 100%);
+      z-index: -1;
+    }
+    header {
+      padding: 16px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    h1 { margin: 0; font-size: 22px; background: linear-gradient(90deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .controls { display: flex; gap: 8px; margin-top: 12px; }
+    select, button, input {
+      flex: 1; padding: 12px; border-radius: 12px; border: none; font-size: 15px; font-weight: 600;
+    }
+    select { background: #1e293b; color: white; }
+    button.primary { background: linear-gradient(135deg, var(--accent), #8b5cf6); color: white; }
+    button.primary:active { transform: scale(0.98); }
+    .tabs { display: flex; background: rgba(15,23,42,0.85); border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .tab { flex: 1; padding: 14px; text-align: center; background: transparent; color: var(--muted); border: none; font-size: 14px; font-weight: 600; }
+    .tab.active { color: var(--accent); border-bottom: 3px solid var(--accent); }
+    .content { padding: 12px; }
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card:active { transform: scale(0.98); }
+    .symbol { font-weight: 800; font-size: 18px; color: #fff; }
+    .price { font-size: 17px; font-weight: 700; }
+    .change { font-weight: 700; }
+    .up { color: var(--up); }
+    .down { color: var(--down); }
+    .meta { font-size: 13px; color: var(--muted); }
+    .empty { text-align: center; padding: 50px 20px; color: var(--muted); }
+    .status { font-size: 13px; color: var(--muted); margin-top: 8px; text-align: center; }
+    .watch-btn { margin-top: 6px; padding: 6px 12px; background: #22c55e; border: none; border-radius: 8px; color: white; font-size: 13px; font-weight: 600; }
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100;
+      align-items: flex-end; justify-content: center;
+    }
+    .modal.show { display: flex; }
+    .modal-content {
+      background: #1e293b; border-radius: 20px 20px 0 0; padding: 16px; width: 100%;
+      max-height: 92vh; overflow-y: auto; border: 1px solid rgba(255,255,255,0.1);
+    }
+    .modal h2 { margin: 0 0 8px; }
+    .close { float: right; background: none; border: none; color: #94a3b8; font-size: 28px; cursor: pointer; padding: 0 8px; }
+    .chart-container { height: 340px; margin: 12px 0; border-radius: 12px; overflow: hidden; background: #0f172a; }
+    .settings-section { margin-bottom: 22px; }
+    .theme-btn { margin: 4px; padding: 10px 16px; border-radius: 10px; border: 2px solid transparent; background: #334155; color: white; }
+    .theme-btn.active { border-color: var(--accent); }
+    .subscribe-btn {
+      width: 100%; padding: 14px; border-radius: 12px; background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: white; font-weight: 700; border: none; font-size: 16px; margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📈 Under $20 Scanner</h1>
+    <div class="controls">
+      <select id="mode">
+        <option value="momentum">Momentum Gainers</option>
+        <option value="volume">High Volume</option>
+        <option value="all">All Under $20</option>
+      </select>
+      <button class="primary" id="refresh">Refresh</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="scan">Scanner</button>
+    <button class="tab" data-tab="watch">Watchlist</button>
+    <button class="tab" data-tab="settings">Settings</button>
+  </div>
+
+  <div id="scan" class="content">
+    <div id="results"></div>
+    <div class="status" id="status">Tap Refresh to scan</div>
+  </div>
+
+  <div id="watch" class="content" style="display:none;">
+    <div id="watchlist"></div>
+  </div>
+
+  <div id="settings" class="content" style="display:none;">
+    <div class="settings-section">
+      <h3 style="margin-top:0;">Theme</h3>
+      <button class="theme-btn active" data-theme="dark">Dark</button>
+      <button class="theme-btn" data-theme="blue">Blue</button>
+      <button class="theme-btn" data-theme="green">Green</button>
+      <button class="theme-btn" data-theme="gold">Gold</button>
+    </div>
+    <div class="settings-section">
+      <h3>Accent Color</h3>
+      <input type="color" id="accentPicker" value="#3b82f6" style="width:100%;height:44px;border-radius:10px;border:none;">
+    </div>
+    <div class="settings-section">
+      <h3>Membership</h3>
+      <p class="meta">Unlock faster scans, more stocks, and real-time alerts.</p>
+      <button class="subscribe-btn" id="subscribeBtn">Subscribe — $9.99/mo</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal">
+    <div class="modal-content">
+      <button class="close" onclick="closeModal()">×</button>
+      <h2 id="modalSymbol">—</h2>
+      <div id="modalBody">Loading...</div>
+    </div>
+  </div>
+
+  <script>
+    const FINNHUB_KEY = 'dclm24pr01qjup2f2da0dclm24pr01qjup2f2dag';
+
+    let watchlist = JSON.parse(localStorage.getItem('watchlist') || '[]');
+    let currentTheme = localStorage.getItem('theme') || 'dark';
+
+    const themes = {
+      dark: { bg: '#0b1220', accent: '#3b82f6' },
+      blue: { bg: '#0c1a2e', accent: '#38bdf8' },
+      green: { bg: '#0a1f14', accent: '#22c55e' },
+      gold: { bg: '#1a1408', accent: '#f59e0b' }
+    };
+
+    function applyTheme(name) {
+      const t = themes[name] || themes.dark;
+      document.documentElement.style.setProperty('--bg', t.bg);
+      document.documentElement.style.setProperty('--accent', t.accent);
+      document.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === name));
+      localStorage.setItem('theme', name);
+      currentTheme = name;
+    }
+
+    function saveWatch() {
+      localStorage.setItem('watchlist', JSON.stringify(watchlist));
+      renderWatch();
+    }
+
+    function renderWatch() {
+      const el = document.getElementById('watchlist');
+      if (!watchlist.length) {
+        el.innerHTML = '<div class="empty">No stocks in watchlist yet.<br>Tap + Watch on the Scanner.</div>';
+        return;
+      }
+      el.innerHTML = watchlist.map(s => `
+        <div class="card">
+          <div><div class="symbol">${s}</div></div>
+          <button onclick="removeWatch('${s}')" style="background:#ef4444;padding:8px 12px;border-radius:8px;color:white;border:none;">Remove</button>
+        </div>
+      `).join('');
+    }
+
+    function removeWatch(sym) {
+      watchlist = watchlist.filter(s => s !== sym);
+      saveWatch();
+    }
+
+    window.removeWatch = removeWatch;
+    window.addWatch = function(sym) {
+      if (!watchlist.includes(sym)) {
+        watchlist.push(sym);
+        saveWatch();
+        loadScan();
+      }
+    };
+
+    window.closeModal = () => {
+      document.getElementById('modal').classList.remove('show');
+      document.getElementById('modalBody').innerHTML = '';
+    };
+
+    async function getQuote(symbol) {
+      const url = `https://finnhub.io/api/v1/quote?symbol=${symbol}&token=${FINNHUB_KEY}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('quote');
+      return res.json();
+    }
+
+    async function getProfile(symbol) {
+      const url = `https://finnhub.io/api/v1/stock/profile2?symbol=${symbol}&token=${FINNHUB_KEY}`;
+      const res = await fetch(url);
+      if (!res.ok) return {};
+      return res.json();
+    }
+
+    function loadChart(symbol) {
+      const container = document.getElementById('chartContainer');
+      if (!container) return;
+      container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#94a3b8;">Loading chart...</div>';
+
+      // Clean TradingView widget injection
+      const script = document.createElement('script');
+      script.type = 'text/javascript';
+      script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+      script.async = true;
+      script.innerHTML = JSON.stringify({
+        "autosize": true,
+        "symbol": symbol,
+        "interval": "D",
+        "timezone": "Etc/UTC",
+        "theme": "dark",
+        "style": "1",
+        "locale": "en",
+        "enable_publishing": false,
+        "allow_symbol_change": true,
+        "calendar": false,
+        "hide_top_toolbar": false,
+        "hide_legend": false,
+        "save_image": false,
+        "support_host": "https://www.tradingview.com"
+      });
+
+      const widgetDiv = document.createElement('div');
+      widgetDiv.className = 'tradingview-widget-container';
+      widgetDiv.style.height = '100%';
+      widgetDiv.style.width = '100%';
+
+      const widgetInner = document.createElement('div');
+      widgetInner.className = 'tradingview-widget-container__widget';
+      widgetInner.style.height = '100%';
+      widgetInner.style.width = '100%';
+
+      widgetDiv.appendChild(widgetInner);
+      widgetDiv.appendChild(script);
+
+      container.innerHTML = '';
+      container.appendChild(widgetDiv);
+    }
+
+    async function showDetail(symbol) {
+      const modal = document.getElementById('modal');
+      const body = document.getElementById('modalBody');
+      document.getElementById('modalSymbol').textContent = symbol;
+      body.innerHTML = 'Loading details & chart...';
+      modal.classList.add('show');
+
+      try {
+        const [quote, profile] = await Promise.all([getQuote(symbol), getProfile(symbol)]);
+        const price = quote.c || 0;
+        const chg = quote.dp || 0;
+        const cls = chg >= 0 ? 'up' : 'down';
+
+        body.innerHTML = `
+          <div style="margin-bottom:8px;">
+            <div class="price" style="font-size:26px;">$${price.toFixed(2)}</div>
+            <div class="change ${cls}" style="font-size:17px;">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</div>
+          </div>
+          <div class="meta" style="line-height:1.6; margin-bottom:12px;">
+            <strong>${profile.name || symbol}</strong><br>
+            ${profile.finnhubIndustry || 'Industry N/A'} • ${profile.exchange || 'N/A'}<br>
+            Market Cap: ${profile.marketCapitalization ? '$' + (profile.marketCapitalization / 1000).toFixed(2) + 'B' : 'N/A'} • ${profile.country || ''}
+          </div>
+          <div class="chart-container" id="chartContainer"></div>
+          <button class="watch-btn" style="width:100%;margin-top:8px;" onclick="addWatch('${symbol}'); closeModal();">+ Add to Watchlist</button>
+        `;
+
+        setTimeout(() => loadChart(symbol), 200);
+      } catch (e) {
+        body.innerHTML = '<div class="meta">Could not load details. Try again.</div>';
+      }
+    }
+
+    window.showDetail = showDetail;
+
+    async function loadScan() {
+      const mode = document.getElementById('mode').value;
+      const status = document.getElementById('status');
+      const results = document.getElementById('results');
+      status.textContent = 'Scanning...';
+      results.innerHTML = '';
+
+      const universe = [
+        'SOFI','PLTR','NIO','RIVN','LCID','F','GM','AAL','UAL','DAL',
+        'SNAP','PINS','HOOD','COIN','MARA','RIOT','CLSK','WULF',
+        'AI','BBAI','SOUN','PATH','DKNG','PENN','WYNN','MGM','CZR',
+        'OPEN','RDFN','AFRM','UPST','PYPL','SHOP','ETSY',
+        'ROKU','ZM','DOCU','OKTA','CRWD','NET','DDOG','SNOW','MDB','TEAM',
+        'U','COMP','Z','WISH','CLOV','SPCE','RKT','UWMC','FUBO','SKLZ',
+        'AMC','GME','BB','NOK','TLRY','ACB','SNDL','CGC','APHA',
+        'PLUG','FCEL','BLNK','CHPT','QS','RIDE','GOEV','WKHS','NKLA'
+      ];
+
+      const unique = [...new Set(universe)].slice(0, 50);
+
+      try {
+        const quotes = [];
+        for (const sym of unique) {
+          try {
+            const q = await getQuote(sym);
+            if (q.c && q.c >= 2 && q.c <= 20) {
+              quotes.push({ symbol: sym, price: q.c, change: q.dp || 0 });
+            }
+          } catch (e) {}
+          await new Promise(r => setTimeout(r, 160));
+        }
+
+        let filtered = quotes;
+        if (mode === 'momentum') {
+          filtered = filtered.filter(q => q.change > 0.2).sort((a,b) => b.change - a.change);
+        } else if (mode === 'volume') {
+          filtered = filtered.sort((a,b) => b.price - a.price);
+        } else {
+          filtered = filtered.sort((a,b) => b.change - a.change);
+        }
+
+        filtered = filtered.slice(0, 40);
+
+        if (!filtered.length) {
+          results.innerHTML = '<div class="empty">No matches right now.<br>Try again in a minute or switch mode.</div>';
+        } else {
+          results.innerHTML = filtered.map(q => {
+            const cls = q.change >= 0 ? 'up' : 'down';
+            const inWatch = watchlist.includes(q.symbol);
+            return `
+              <div class="card" onclick="showDetail('${q.symbol}')">
+                <div>
+                  <div class="symbol">${q.symbol}</div>
+                  <div class="meta">Tap for chart & details</div>
+                </div>
+                <div style="text-align:right">
+                  <div class="price">$${q.price.toFixed(2)}</div>
+                  <div class="change ${cls}">${q.change >= 0 ? '+' : ''}${q.change.toFixed(2)}%</div>
+                  ${!inWatch ? `<button class="watch-btn" onclick="event.stopPropagation(); addWatch('${q.symbol}')">+ Watch</button>` : '<span class="meta">Watched</span>'}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+        status.textContent = `Updated ${new Date().toLocaleTimeString()} • ${filtered.length} shown (scanned ${unique.length})`;
+      } catch (e) {
+        status.textContent = 'Error. Try again shortly.';
+        results.innerHTML = '<div class="empty">Could not load quotes.</div>';
+      }
+    }
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        ['scan','watch','settings'].forEach(id => {
+          document.getElementById(id).style.display = tab.dataset.tab === id ? 'block' : 'none';
+        });
+        if (tab.dataset.tab === 'watch') renderWatch();
+      });
+    });
+
+    document.getElementById('refresh').addEventListener('click', loadScan);
+    document.getElementById('mode').addEventListener('change', loadScan);
+
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyTheme(btn.dataset.theme));
+    });
+
+    document.getElementById('accentPicker').addEventListener('input', e => {
+      document.documentElement.style.setProperty('--accent', e.target.value);
+    });
+
+    document.getElementById('subscribeBtn').addEventListener('click', () => {
+      alert('Paid membership coming soon!\\n\\nFeatures planned:\\n• Faster full-market scans\\n• Real-time alerts\\n• Advanced filters\\n• More data sources');
+    });
+
+    applyTheme(currentTheme);
+    renderWatch();
+    setTimeout(loadScan, 400);
+  </script>
+</body>
+</html>nde
