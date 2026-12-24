@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Under $20 Scanner</title>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#0b1220 url('bull-bear-bg.jpg') center/cover fixed;color:#e2e8f0}
+header{padding:16px;background:rgba(15,23,42,.9);position:sticky;top:0;z-index:10}
+h1{margin:0;font-size:22px;background:linear-gradient(90deg,#60a5fa,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+select{width:100%;padding:12px;border-radius:12px;border:none;background:#1e293b;color:#fff;font-size:16px;margin-top:12px}
+.tabs{display:flex;background:rgba(15,23,42,.9)}
+.tab{flex:1;padding:14px;text-align:center;background:none;border:none;color:#94a3b8;font-weight:600}
+.tab.active{color:#3b82f6;border-bottom:3px solid #3b82f6}
+.content{padding:12px}
+.card{background:rgba(30,41,59,.9);border-radius:16px;padding:14px 14px 14px 58px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;position:relative}
+.rank{position:absolute;left:10px;top:50%;transform:translateY(-50%);background:#3b82f6;color:#fff;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px}
+.symbol{font-weight:800;font-size:18px}
+.price{font-weight:700}
+.up{color:#22c55e}.down{color:#ef4444}
+.meta{font-size:13px;color:#94a3b8}
+.watch-btn{background:#22c55e;border:none;border-radius:8px;color:#fff;padding:6px 12px;font-weight:600;margin-top:4px}
+.status{text-align:center;color:#94a3b8;margin-top:8px;font-size:13px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:100;align-items:flex-end;justify-content:center}
+.modal.show{display:flex}
+.modal-content{background:#1e293b;border-radius:20px 20px 0 0;padding:16px;width:100%;max-height:90vh;overflow-y:auto}
+.close{float:right;background:none;border:none;color:#94a3b8;font-size:28px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📈 Under $20 Scanner</h1>
+  <select id="mode">
+    <option value="all">All Scanned</option>
+    <option value="momentum">Momentum Gainers</option>
+    <option value="volume">High Volume</option>
+    <option value="lowfloat">Low Float</option>
+  </select>
+</header>
+<div class="tabs">
+  <button class="tab active" data-tab="scan">Scanner</button>
+  <button class="tab" data-tab="watch">Watchlist</button>
+  <button class="tab" data-tab="settings">Settings</button>
+</div>
+<div id="scan" class="content">
+  <div id="results"></div>
+  <div class="status" id="status">Loading...</div>
+</div>
+<div id="watch" class="content" style="display:none"><div id="watchlist"></div></div>
+<div id="settings" class="content" style="display:none">
+  <p style="color:#94a3b8">More settings coming soon.</p>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-content">
+    <button class="close" onclick="closeModal()">×</button>
+    <h2 id="modalSymbol"></h2>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const KEY='dclm24pr01qjup2f2da0dclm24pr01qjup2f2dag';
+let watchlist=JSON.parse(localStorage.getItem('watchlist')||'[]');
+
+function saveWatch(){localStorage.setItem('watchlist',JSON.stringify(watchlist));renderWatch()}
+function renderWatch(){
+  const el=document.getElementById('watchlist');
+  el.innerHTML=watchlist.length?watchlist.map(s=>`<div class="card"><div class="symbol">${s}</div><button class="watch-btn" style="background:#ef4444" onclick="removeWatch('${s}')">Remove</button></div>`).join(''):'<div class="meta" style="text-align:center;padding:40px">No stocks yet</div>';
+}
+window.removeWatch=s=>{watchlist=watchlist.filter(x=>x!==s);saveWatch()};
+window.addWatch=s=>{if(!watchlist.includes(s)){watchlist.push(s);saveWatch();loadScan()}};
+window.closeModal=()=>{document.getElementById('modal').classList.remove('show')};
+
+async function getQuote(sym){
+  const r=await fetch(`https://finnhub.io/api/v1/quote?symbol=${sym}&token=${KEY}`);
+  if(!r.ok)throw new Error();
+  return r.json();
+}
+
+async function loadScan(){
+  const status=document.getElementById('status');
+  const results=document.getElementById('results');
+  status.textContent='Scanning...';
+  results.innerHTML='';
+
+  const universe=['SOFI','PLTR','NIO','RIVN','LCID','F','GM','AAL','UAL','DAL','SNAP','PINS','HOOD','COIN','MARA','RIOT','CLSK','WULF','AI','BBAI','SOUN','PATH','DKNG','PENN','WYNN','MGM','CZR','OPEN','RDFN','AFRM','UPST','PYPL','SHOP','ETSY','ROKU','ZM','DOCU','OKTA','CRWD','NET','DDOG','SNOW','MDB','TEAM','U','COMP','Z','WISH','CLOV','SPCE','RKT','UWMC','FUBO','SKLZ','AMC','GME','BB','NOK','TLRY','ACB','SNDL','CGC','APHA','PLUG','FCEL','BLNK','CHPT','QS','RIDE','GOEV','WKHS','NKLA'];
+  const unique=[...new Set(universe)].slice(0,50);
+
+  try{
+    const quotes=[];
+    const batchSize=25;
+    for(let i=0;i<unique.length;i+=batchSize){
+      const batch=unique.slice(i,i+batchSize);
+      const res=await Promise.allSettled(batch.map(s=>getQuote(s)));
+      res.forEach((r,idx)=>{
+        if(r.status==='fulfilled'&&r.value&&r.value.c>0){
+          quotes.push({symbol:batch[idx],price:r.value.c,change:r.value.dp||0});
+        }
+      });
+    }
+
+    quotes.sort((a,b)=>b.change-a.change);
+    const shown=quotes.slice(0,50);
+
+    if(!shown.length){
+      results.innerHTML='<div class="meta" style="text-align:center;padding:40px">No data. Try again.</div>';
+    }else{
+      results.innerHTML=shown.map((q,i)=>{
+        const rank=i+1;
+        const cls=q.change>=0?'up':'down';
+        const watched=watchlist.includes(q.symbol);
+        return `<div class="card" onclick="showDetail('${q.symbol}')">
+          <div class="rank">${rank}</div>
+          <div><div class="symbol">${q.symbol}</div><div class="meta">Tap for details</div></div>
+          <div style="text-align:right">
+            <div class="price">$${q.price.toFixed(2)}</div>
+            <div class="change ${cls}">${q.change>=0?'+':''}${q.change.toFixed(2)}%</div>
+            ${!watched?`<button class="watch-btn" onclick="event.stopPropagation();addWatch('${q.symbol}')">+ Watch</button>`:'<span class="meta">Watched</span>'}
+          </div>
+        </div>`;
+      }).join('');
+    }
+    status.textContent=`Updated ${new Date().toLocaleTimeString()} • ${shown.length} shown`;
+  }catch(e){
+    status.textContent='Error. Try again.';
+  }
+}
+
+async function showDetail(sym){
+  const modal=document.getElementById('modal');
+  const body=document.getElementById('modalBody');
+  document.getElementById('modalSymbol').textContent=sym;
+  body.innerHTML='Loading...';
+  modal.classList.add('show');
+  try{
+    const q=await getQuote(sym);
+    const price=q.c||0, chg=q.dp||0, cls=chg>=0?'up':'down';
+    body.innerHTML=`<div style="font-size:26px;font-weight:700">$${price.toFixed(2)}</div>
+    <div class="change ${cls}" style="font-size:18px">${chg>=0?'+':''}${chg.toFixed(2)}%</div>
+    <div style="margin-top:12px;color:#94a3b8">Tap the chart area on TradingView later if needed.</div>
+    <button class="watch-btn" style="width:100%;margin-top:12px" onclick="addWatch('${sym}');closeModal()">+ Add to Watchlist</button>`;
+  }catch(e){body.innerHTML='Could not load.';}
+}
+window.showDetail=showDetail;
+
+document.querySelectorAll('.tab').forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    ['scan','watch','settings'].forEach(id=>document.getElementById(id).style.display=t.dataset.tab===id?'block':'none');
+    if(t.dataset.tab==='watch')renderWatch();
+  };
+});
+document.getElementById('mode').onchange=loadScan;
+
+renderWatch();
+setTimeout(loadScan,200);
+</script>
+</body>
+</html>
